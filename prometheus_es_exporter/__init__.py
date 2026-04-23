@@ -36,9 +36,7 @@ METRICS_BY_QUERY = {}
 
 
 def collector_up_gauge(name_list, description, succeeded=True):
-    metric_name = format_metric_name(*name_list, 'up')
-    description = 'Did the {} fetch succeed.'.format(description)
-    return GaugeMetricFamily(metric_name, description, value=int(succeeded))
+    pass
 
 
 class ClusterHealthCollector(object):
@@ -51,22 +49,7 @@ class ClusterHealthCollector(object):
         self.level = level
 
     def collect(self):
-        try:
-            response = self.es_client.cluster.health(level=self.level, request_timeout=self.timeout)
-
-            metrics = cluster_health_parser.parse_response(response, self.metric_name_list)
-            metric_dict = group_metrics(metrics)
-        except ConnectionTimeout:
-            log.warning('Timeout while fetching %(description)s (timeout %(timeout_s)ss).',
-                        {'description': self.description, 'timeout_s': self.timeout})
-            yield collector_up_gauge(self.metric_name_list, self.description, succeeded=False)
-        except Exception:
-            log.exception('Error while fetching %(description)s.',
-                          {'description': self.description})
-            yield collector_up_gauge(self.metric_name_list, self.description, succeeded=False)
-        else:
-            yield from gauge_generator(metric_dict)
-            yield collector_up_gauge(self.metric_name_list, self.description)
+        pass
 
 
 class NodesStatsCollector(object):
@@ -79,22 +62,7 @@ class NodesStatsCollector(object):
         self.metrics = metrics
 
     def collect(self):
-        try:
-            response = self.es_client.nodes.stats(metric=self.metrics, request_timeout=self.timeout)
-
-            metrics = nodes_stats_parser.parse_response(response, self.metric_name_list)
-            metric_dict = group_metrics(metrics)
-        except ConnectionTimeout:
-            log.warning('Timeout while fetching %(description)s (timeout %(timeout_s)ss).',
-                        {'description': self.description, 'timeout_s': self.timeout})
-            yield collector_up_gauge(self.metric_name_list, self.description, succeeded=False)
-        except Exception:
-            log.exception('Error while fetching %(description)s.',
-                          {'description': self.description})
-            yield collector_up_gauge(self.metric_name_list, self.description, succeeded=False)
-        else:
-            yield from gauge_generator(metric_dict)
-            yield collector_up_gauge(self.metric_name_list, self.description)
+        pass
 
 
 class IndicesAliasesCollector(object):
@@ -106,22 +74,7 @@ class IndicesAliasesCollector(object):
         self.timeout = timeout
 
     def collect(self):
-        try:
-            response = self.es_client.indices.get_alias(request_timeout=self.timeout)
-
-            metrics = indices_aliases_parser.parse_response(response, self.metric_name_list)
-            metric_dict = group_metrics(metrics)
-        except ConnectionTimeout:
-            log.warning('Timeout while fetching %(description)s (timeout %(timeout_s)ss).',
-                        {'description': self.description, 'timeout_s': self.timeout})
-            yield collector_up_gauge(self.metric_name_list, self.description, succeeded=False)
-        except Exception:
-            log.exception('Error while fetching %(description)s.',
-                          {'description': self.description})
-            yield collector_up_gauge(self.metric_name_list, self.description, succeeded=False)
-        else:
-            yield from gauge_generator(metric_dict)
-            yield collector_up_gauge(self.metric_name_list, self.description)
+        pass
 
 
 class IndicesMappingsCollector(object):
@@ -133,22 +86,7 @@ class IndicesMappingsCollector(object):
         self.timeout = timeout
 
     def collect(self):
-        try:
-            response = self.es_client.indices.get_mapping(request_timeout=self.timeout)
-
-            metrics = indices_mappings_parser.parse_response(response, self.metric_name_list)
-            metric_dict = group_metrics(metrics)
-        except ConnectionTimeout:
-            log.warning('Timeout while fetching %(description)s (timeout %(timeout_s)ss).',
-                        {'description': self.description, 'timeout_s': self.timeout})
-            yield collector_up_gauge(self.metric_name_list, self.description, succeeded=False)
-        except Exception:
-            log.exception('Error while fetching %(description)s.',
-                          {'description': self.description})
-            yield collector_up_gauge(self.metric_name_list, self.description, succeeded=False)
-        else:
-            yield from gauge_generator(metric_dict)
-            yield collector_up_gauge(self.metric_name_list, self.description)
+        pass
 
 
 class IndicesStatsCollector(object):
@@ -165,27 +103,7 @@ class IndicesStatsCollector(object):
         self.fields = fields
 
     def collect(self):
-        try:
-            response = self.es_client.indices.stats(index=self.indices,
-                                                    metric=self.metrics,
-                                                    fields=self.fields,
-                                                    request_timeout=self.timeout)
-
-            metrics = indices_stats_parser.parse_response(response,
-                                                          self.parse_indices,
-                                                          self.metric_name_list)
-            metric_dict = group_metrics(metrics)
-        except ConnectionTimeout:
-            log.warning('Timeout while fetching %(description)s (timeout %(timeout_s)ss).',
-                        {'description': self.description, 'timeout_s': self.timeout})
-            yield collector_up_gauge(self.metric_name_list, self.description, succeeded=False)
-        except Exception:
-            log.exception('Error while fetching %(description)s.',
-                          {'description': self.description})
-            yield collector_up_gauge(self.metric_name_list, self.description, succeeded=False)
-        else:
-            yield from gauge_generator(metric_dict)
-            yield collector_up_gauge(self.metric_name_list, self.description)
+        pass
 
 
 class QueryMetricCollector(object):
@@ -195,62 +113,13 @@ class QueryMetricCollector(object):
         # as it may be updated by other threads.
         # (only first level - lower levels are replaced
         # wholesale, so don't worry about them)
-        query_metrics = METRICS_BY_QUERY.copy()
-        for metric_dict in query_metrics.values():
-            yield from gauge_generator(metric_dict)
+        pass
 
 
 def run_query(es_client, query_name, indices, query,
               timeout, on_error, on_missing):
 
-    try:
-        response = es_client.search(index=indices, body=query, request_timeout=timeout)
-
-        metrics = parse_response(response, [query_name])
-        metric_dict = group_metrics(metrics)
-
-    except Exception:
-        log.exception('Error while querying indices %(indices)s, query %(query)s.',
-                      {'indices': indices, 'query': query})
-
-        # If this query has successfully run before, we need to handle any
-        # metrics produced by that previous run.
-        if query_name in METRICS_BY_QUERY:
-            old_metric_dict = METRICS_BY_QUERY[query_name]
-
-            if on_error == 'preserve':
-                metric_dict = old_metric_dict
-
-            elif on_error == 'drop':
-                metric_dict = {}
-
-            elif on_error == 'zero':
-                # Merging the old metric dict with an empty one, and zeroing
-                # any missing metrics, produces a metric dict with the same
-                # metrics, but all zero values.
-                metric_dict = merge_metric_dicts(old_metric_dict, {},
-                                                 zero_missing=True)
-
-            METRICS_BY_QUERY[query_name] = metric_dict
-
-    else:
-        # If this query has successfully run before, we need to handle any
-        # missing metrics.
-        if query_name in METRICS_BY_QUERY:
-            old_metric_dict = METRICS_BY_QUERY[query_name]
-
-            if on_missing == 'preserve':
-                metric_dict = merge_metric_dicts(old_metric_dict, metric_dict,
-                                                 zero_missing=False)
-
-            elif on_missing == 'drop':
-                pass  # use new metric dict untouched
-
-            elif on_missing == 'zero':
-                metric_dict = merge_metric_dicts(old_metric_dict, metric_dict,
-                                                 zero_missing=True)
-
-        METRICS_BY_QUERY[query_name] = metric_dict
+    pass
 
 
 # Based on click.Choice
@@ -274,56 +143,17 @@ class MultiChoice(click.ParamType):
         self.case_sensitive = case_sensitive
 
     def get_metavar(self, param):
-        return '[%s]' % '|'.join(self.choices)
+        pass
 
     def get_missing_message(self, param):
-        return 'Choose one or more from:\n\t%s.' % ',\n\t'.join(self.choices)
+        pass
 
     def convert_one(self, value, param, ctx):
         # Exact match
-        if value in self.choices:
-            return value
-
-        # Match through normalization and case sensitivity
-        # first do token_normalize_func, then lowercase
-        # preserve original `value` to produce an accurate message in
-        # `self.fail`
-        normed_value = value
-        normed_choices = self.choices
-
-        if ctx is not None and \
-           ctx.token_normalize_func is not None:
-            normed_value = ctx.token_normalize_func(value)
-            normed_choices = [ctx.token_normalize_func(choice) for choice in
-                              self.choices]
-
-        if not self.case_sensitive:
-            normed_value = normed_value.lower()
-            normed_choices = [choice.lower() for choice in normed_choices]
-
-        if normed_value in normed_choices:
-            return normed_value
-
-        return None
+        pass
 
     def convert(self, value, param, ctx):
-        values = value.split(',')
-
-        valid_choices = []
-        invalid_values = []
-        for value in values:
-            choice = self.convert_one(value, param, ctx)
-            if choice is None:
-                invalid_values.append(value)
-            else:
-                valid_choices.append(choice)
-
-        if invalid_values:
-            msg = 'invalid choice(s): %s (choose from %s)' % \
-                (', '.join(invalid_values), ', '.join(self.choices))
-            self.fail(msg, param, ctx)
-
-        return valid_choices
+        pass
 
     def __repr__(self):
         return 'MultiChoice(%r)' % list(self.choices)
@@ -348,52 +178,28 @@ INDICES_STATS_METRICS_OPTIONS = [
 
 
 def indices_stats_indices_parser(ctx, param, value):
-    if value is None:
-        return None
-
-    if value in ('*', '_all', ''):
-        return value
-    else:
-        return value.split(',')
+    pass
 
 
 def indices_stats_fields_parser(ctx, param, value):
-    if value is None:
-        return None
-
-    if value == '*':
-        return value
-    else:
-        return value.split(',')
+    pass
 
 
 def split_http_header(header_string):
     """Splits a colon-separated string into header and value"""
-    parts = tuple(part.strip() for part in header_string.split(":", 1))
-    if len(parts) != 2 or any(part == '' for part in parts):
-        msg = "Invalid header '{}'. Use colon to separate name and value".format(header_string)
-        raise click.BadParameter(msg)
-    return parts
+    pass
 
 
 def http_headers_parser(ctx, param, headers):
     """Turn header list into a dict {header: value, ...}"""
-    if headers is None:
-        return None
-
-    return dict(split_http_header(header_string) for header_string in headers)
+    pass
 
 
 def configparser_enum_conv(enum):
     lower_enums = tuple(e.lower() for e in enum)
 
     def conv(value):
-        lower_value = value.lower()
-        if lower_value in lower_enums:
-            return lower_value
-        else:
-            raise ValueError('Value {} not value. Must be one of {}'.format(
-                             value, ','.join(enum)))
+        pass
 
     return conv
 
